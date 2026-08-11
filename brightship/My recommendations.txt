@@ -1,0 +1,42 @@
+
+Here is the comprehensive technical audit and remediation plan.
+
+ Security Audit & Credential Rotation Plan
+Committed Credentials & Blast Radius
+Credential Found
+Target Service
+Blast Radius
+Rotation Order & Safe Remediation (No Outage)
+Stripe Live Key
+Stripe Payment Gateway
+Catastrophic. Attackers can process fraudulent refunds, steal customer payment metadata, or drain funds via API.
+1st (Immediate): Generate a new restricted live key in Stripe. Update production environment variables. Verify transactions. Revoke the old compromised key.
+Database Password (brightship2024)
+AWS RDS PostgreSQL
+High. Full read/write access to production user data, financial records, and core application tables.
+2nd: Split staging and production to use different passwords first. Update the app config to use the new password, then alter the user password in RDS.
+AWS Root Credentials (via Notion)
+AWS Global Infrastructure
+Total Takeover. Ultimate control over billing, deleting backups, spinning up ransomware crypto-miners, and locking you out of your own AWS console.
+3rd: Create individual IAM users with proper permissions. Enable Multi-Factor Authentication (MFA) on root immediately. Lock root away and stop using it.
+
+Additional Codebase Security Vulnerabilities
+Hardcoded Credentials in Docker: The docker-compose.yml hardcodes critical environment variables, exposing secrets to anyone with read access to the repository.
+Default RDS Configuration: Using the repository-wide brightship2024 password directly on your live AWS RDS instance exposes the database to automated brute-force attacks if port 5432 is open to the public.
+
+ Infrastructure Audit
+Shared Staging & Production Database: Staging and production instances run off the exact same database. A single test query, schema migration, or accidental deletion on staging will instantly corrupt or wipe live production customer data.
+Brittle, Single-Point-of-Failure Password: The entire architecture uses a single shared password (brightship2024). Compromising a developer's local machine or the staging server grants unrestricted entry to the entire ecosystem.
+Coupled Testing Suite: The application lacks unit testing mocks. Since tests require a live database connection, they cannot run inside an automated, isolated Continuous Integration (CI) environment.
+
+ Operational & Deployment Audit
+Automated Deployment Risks
+Hardcoded IP Addresses: The deployment script references a static production IP. It lacks network flexibility, cannot support auto-scaling, and breaks if the EC2 instance is replaced.
+Blind Deployments: The script terminates without verifying if the application successfully booted or if the container crashed into a boot-loop.
+No Version Control/Pinning: Deploys pull directly from the main branch without utilizing Git tags, semantic versioning, or release tracking. It is currently impossible to audit exactly what code is active in production.
+Zero Rollback Strategy: If a deployment introduces a fatal bug, there is no fast automated path to revert to the previous stable state, forcing manual, high-stress fixes during live outages.
+Observability & Cloud Financial Blindsidedness
+Lack of Telemetry: Health monitoring requires manual visits to /health. There are no automated uptime checks, no threshold alerts, and no centralized log aggregator (like CloudWatch or Datadog) to debug errors.
+Exploding AWS Cost (₦2.1 Million): Because the infrastructure relies on an unmonitored root account with zero resource tagging, you cannot break down expenditures. This unexpected bill spike is a strong indicator of unoptimized resources, orphaned EBS volumes, or active cryptocurrency mining by malicious actors utilizing your leaked AWS credentials.
+
+
